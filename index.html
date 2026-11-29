@@ -77,7 +77,15 @@ main{padding-top:75px}
 .tool h3{font:700 13px Manrope;margin-bottom:9px}
 .tool p{font-size:10px;color:#999;line-height:1.7}
 .more{background:linear-gradient(145deg,#302719,#111414)}
+
 .chat-area{max-width:750px;margin:auto;border:1px solid var(--line);background:#111414;border-radius:20px;padding:25px}
+.chat-messages{display:flex;flex-direction:column;gap:12px;max-height:360px;overflow-y:auto;padding:18px 2px}
+.chat-message{max-width:85%;padding:12px 15px;border-radius:15px;font-size:11px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-message.user{align-self:flex-end;background:var(--gold);color:#111}
+.chat-message.assistant{align-self:flex-start;background:#1b201e;color:var(--white);border:1px solid var(--line)}
+.chat-message.error{border-color:#a85d5d;color:#ffbaba}
+.chat-form button:disabled{opacity:.5;cursor:wait}
+
 .chat-top{display:flex;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--line);font-size:10px}
 .online{color:#9fc79d}
 .chat-welcome{text-align:center;padding:40px 10px}
@@ -198,13 +206,17 @@ footer{justify-content:center;text-align:center}
 <p>One conversation can take you anywhere.</p>
 </div>
 <div class="chat-area">
-<div class="chat-top"><span>◉ AUREN AI</span><span class="online">● DEMO MODE</span></div>
-<div class="chat-welcome"><h3>What would you like to explore?</h3><p>Start with a question, a thought or a new idea.</p></div>
+<div class="chat-top"><span>◉ AUREN AI</span><span class="online" id="chatStatus">● CONNECTED</span></div>
+<div class="chat-welcome" id="chatWelcome">
+<h3>What would you like to explore?</h3>
+<p>Start with a question, a thought or a new idea.</p>
+</div>
+<div class="chat-messages" id="chatMessages" aria-live="polite"></div>
 <form class="chat-form" id="chatForm">
 <input id="prompt" placeholder="Ask Auren anything..." autocomplete="off">
 <button type="submit">↑</button>
 </form>
-<div class="note" id="chatNote">Connect an AI service to enable real responses.</div>
+<div class="note" id="chatNote">Powered by AUREN.NOVA AI.</div>
 </div>
 </section>
 
@@ -249,87 +261,194 @@ footer{justify-content:center;text-align:center}
 <div class="toast" id="toast"></div>
 
 <script>
-const toast=document.getElementById('toast');
+const toast = document.getElementById('toast');
 let toastTimer;
 
-function notify(message){
-toast.textContent=message;
-toast.classList.add('show');
-clearTimeout(toastTimer);
-toastTimer=setTimeout(()=>toast.classList.remove('show'),2800);
+function notify(message) {
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2800);
 }
 
-function goChat(){
-document.getElementById('chat').scrollIntoView({behavior:'smooth'});
+function goChat() {
+  document.getElementById('chat').scrollIntoView({behavior:'smooth'});
 }
 
-document.getElementById('menu').addEventListener('click',()=>{
-document.getElementById('navigation').classList.toggle('open');
+document.getElementById('menu').addEventListener('click', () => {
+  document.getElementById('navigation').classList.toggle('open');
 });
 
-document.querySelectorAll('nav a').forEach(link=>{
-link.addEventListener('click',()=>{
-document.getElementById('navigation').classList.remove('open');
-});
-});
-
-document.getElementById('search').addEventListener('input',event=>{
-const query=event.target.value.toLowerCase();
-document.querySelectorAll('.tool').forEach(tool=>{
-tool.style.display=tool.textContent.toLowerCase().includes(query)?'':'none';
-});
+document.querySelectorAll('nav a').forEach(link => {
+  link.addEventListener('click', () => {
+    document.getElementById('navigation').classList.remove('open');
+  });
 });
 
-document.getElementById('chatForm').addEventListener('submit',event=>{
-event.preventDefault();
-const prompt=document.getElementById('prompt');
-if(!prompt.value.trim())return;
-document.getElementById('chatNote').textContent='Demo mode: connect an AI API to receive actual responses.';
-notify('AI service is not connected yet.');
-prompt.value='';
+document.getElementById('search').addEventListener('input', event => {
+  const query = event.target.value.toLowerCase();
+  document.querySelectorAll('.tool').forEach(tool => {
+    tool.style.display = tool.textContent.toLowerCase().includes(query) ? '' : 'none';
+  });
 });
 
-const canvas=document.getElementById('particles');
-const ctx=canvas.getContext('2d');
-let particles=[];
+// AUREN.NOVA homepage AI connection
+const API_URL = "https://auren-nova-ai.gm-priyanshuu.workers.dev";
 
-function resize(){
-const ratio=Math.min(window.devicePixelRatio||1,2);
-canvas.width=innerWidth*ratio;
-canvas.height=innerHeight*ratio;
-canvas.style.width=innerWidth+'px';
-canvas.style.height=innerHeight+'px';
-ctx.setTransform(ratio,0,0,ratio,0,0);
-particles=Array.from({length:65},()=>({
-x:Math.random()*innerWidth,
-y:Math.random()*innerHeight,
-size:Math.random()*1.5+.3,
-speed:Math.random()*.3+.08,
-opacity:Math.random()*.5+.1
-}));
+const chatForm = document.getElementById('chatForm');
+const chatPrompt = document.getElementById('prompt');
+const chatNote = document.getElementById('chatNote');
+const chatSend = chatForm.querySelector('button');
+const chatWelcome = document.getElementById('chatWelcome');
+const chatMessages = document.getElementById('chatMessages');
+const chatStatus = document.getElementById('chatStatus');
+
+const conversation = [];
+
+function addChatMessage(text, role) {
+  const bubble = document.createElement('div');
+  bubble.className = 'chat-message ' + role;
+
+  const label = document.createElement('strong');
+  label.textContent = role === 'user' ? 'YOU\n' : 'AUREN.NOVA\n';
+
+  const message = document.createElement('span');
+  message.textContent = text;
+
+  bubble.append(label, message);
+  chatMessages.appendChild(bubble);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+
+  return message;
 }
 
-function animate(){
-ctx.clearRect(0,0,innerWidth,innerHeight);
-particles.forEach(p=>{
-p.y-=p.speed;
-if(p.y<0){p.y=innerHeight;p.x=Math.random()*innerWidth;}
-ctx.beginPath();
-ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
-ctx.fillStyle=`rgba(223,189,145,${p.opacity})`;
-ctx.fill();
+chatForm.addEventListener('submit', async event => {
+  event.preventDefault();
+
+  const question = chatPrompt.value.trim();
+  if (!question || chatSend.disabled) return;
+
+  chatWelcome.style.display = 'none';
+
+  addChatMessage(question, 'user');
+  conversation.push({
+    role: 'user',
+    content: question
+  });
+
+  chatPrompt.value = '';
+  chatPrompt.disabled = true;
+  chatSend.disabled = true;
+  chatSend.textContent = '…';
+
+  chatNote.textContent = 'AUREN.NOVA is thinking...';
+  chatStatus.textContent = '● THINKING';
+
+  const pendingMessage = addChatMessage('Thinking...', 'assistant');
+
+  try {
+    const response = await fetch(API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        messages: conversation.slice(-12)
+      })
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(data.error || 'AI service error: ' + response.status);
+    }
+
+    if (typeof data.reply !== 'string' || !data.reply.trim()) {
+      throw new Error('The AI returned an empty answer.');
+    }
+
+    const answer = data.reply.trim();
+
+    pendingMessage.textContent = answer;
+
+    conversation.push({
+      role: 'assistant',
+      content: answer
+    });
+
+    chatNote.textContent = 'AUREN.NOVA is connected.';
+    chatStatus.textContent = '● LIVE AI';
+
+  } catch (error) {
+    pendingMessage.textContent = 'Connection error: ' + error.message;
+    pendingMessage.parentElement.classList.add('error');
+
+    chatNote.textContent = 'Could not connect. Please try again.';
+    chatStatus.textContent = '● CONNECTION ERROR';
+
+    console.error('AUREN.NOVA chat error:', error);
+
+  } finally {
+    chatPrompt.disabled = false;
+    chatSend.disabled = false;
+    chatSend.textContent = '↑';
+    chatPrompt.focus();
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
 });
-requestAnimationFrame(animate);
+
+// Background particles
+const canvas = document.getElementById('particles');
+const ctx = canvas.getContext('2d');
+let particles = [];
+
+function resize() {
+  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+
+  canvas.width = innerWidth * ratio;
+  canvas.height = innerHeight * ratio;
+  canvas.style.width = innerWidth + 'px';
+  canvas.style.height = innerHeight + 'px';
+
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+  particles = Array.from({length:65}, () => ({
+    x: Math.random() * innerWidth,
+    y: Math.random() * innerHeight,
+    size: Math.random() * 1.5 + .3,
+    speed: Math.random() * .3 + .08,
+    opacity: Math.random() * .5 + .1
+  }));
+}
+
+function animate() {
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+
+  particles.forEach(p => {
+    p.y -= p.speed;
+
+    if (p.y < 0) {
+      p.y = innerHeight;
+      p.x = Math.random() * innerWidth;
+    }
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(223,189,145,${p.opacity})`;
+    ctx.fill();
+  });
+
+  requestAnimationFrame(animate);
 }
 
 resize();
 animate();
-window.addEventListener('resize',resize);
+window.addEventListener('resize', resize);
 
-document.addEventListener('mousemove',event=>{
-const glow=document.querySelector('.glow');
-glow.style.left=(event.clientX-175)+'px';
-glow.style.top=(event.clientY-175)+'px';
+document.addEventListener('mousemove', event => {
+  const glow = document.querySelector('.glow');
+  glow.style.left = (event.clientX - 175) + 'px';
+  glow.style.top = (event.clientY - 175) + 'px';
 });
 </script>
 </body>
