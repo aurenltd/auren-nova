@@ -306,24 +306,11 @@ document.getElementById('authOverlay').addEventListener('click', event => {
 });
 
 async function requireChat(event) {
-  const { data: { session } } = await authClient.auth.getSession();
-  if (!session || !session.user) {
-    event.preventDefault();
-    openAuth();
-    document.getElementById('authStatus').textContent = 'Sign in first to open AI Chat.';
-    return false;
-  }
   return true;
 }
 
 async function goChat() {
-  const { data: { session } } = await authClient.auth.getSession();
-  if (session && session.user) {
-    window.location.href = 'ai-chat.html';
-  } else {
-    openAuth();
-    document.getElementById('authStatus').textContent = 'Sign in first to open AI Chat.';
-  }
+  window.location.href = 'ai-chat.html';
 }
 
 authClient.auth.onAuthStateChange((event, session) => {
