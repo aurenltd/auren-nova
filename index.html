@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -142,7 +141,7 @@ footer{justify-content:center;text-align:center}
 <nav id="navigation">
 <a href="#home">Home</a>
 <a href="#tools">AI Tools</a>
-<a href="#chat">AI Chat</a>
+<a href="ai-chat.html">AI Chat</a>
 <a href="#studio">Studio</a>
 <a href="#pricing">Upgrade</a>
 </nav>
@@ -160,7 +159,7 @@ footer{justify-content:center;text-align:center}
 <h1>Beyond Limits.<br><span>Beyond Imagination.</span></h1>
 <p>Discover a new dimension of creativity and intelligence. One powerful AI platform to create, learn, explore and build everything you imagine.</p>
 <div class="buttons">
-<a href="#chat" class="btn primary">Explore AUREN.NOVA →</a>
+<a href="#tools" class="btn primary">Explore AUREN.NOVA →</a>
 <a href="#tools" class="btn secondary">Discover Tools ↗</a>
 </div>
 </div>
@@ -196,27 +195,6 @@ footer{justify-content:center;text-align:center}
 <button class="tool" data-name="Design Studio" onclick="notify('Design Studio requires service integration.')"><span class="tool-icon">✧</span><h3>Design Studio</h3><p>Explore creative design possibilities.</p></button>
 <button class="tool" data-name="Research AI" onclick="notify('Research AI requires service integration.')"><span class="tool-icon">⌕</span><h3>Research AI</h3><p>Discover information and organise insights.</p></button>
 <button class="tool more" data-name="More Tools" onclick="notify('Explore more tools as the platform grows.')"><span class="tool-icon">⠿</span><h3>More Tools</h3><p>Discover 15+ specialised AI capabilities.</p></button>
-</div>
-</section>
-
-<section class="section" id="chat">
-<div class="heading">
-<div class="eyebrow">INTELLIGENCE AT YOUR FINGERTIPS</div>
-<h2>Meet Your <span>AI Assistant.</span></h2>
-<p>One conversation can take you anywhere.</p>
-</div>
-<div class="chat-area">
-<div class="chat-top"><span>◉ AUREN AI</span><span class="online" id="chatStatus">● CONNECTED</span></div>
-<div class="chat-welcome" id="chatWelcome">
-<h3>What would you like to explore?</h3>
-<p>Start with a question, a thought or a new idea.</p>
-</div>
-<div class="chat-messages" id="chatMessages" aria-live="polite"></div>
-<form class="chat-form" id="chatForm">
-<input id="prompt" placeholder="Ask Auren anything..." autocomplete="off">
-<button type="submit">↑</button>
-</form>
-<div class="note" id="chatNote">Powered by AUREN.NOVA AI.</div>
 </div>
 </section>
 
@@ -272,7 +250,7 @@ function notify(message) {
 }
 
 function goChat() {
-  document.getElementById('chat').scrollIntoView({behavior:'smooth'});
+  window.location.href = 'ai-chat.html';
 }
 
 document.getElementById('menu').addEventListener('click', () => {
@@ -290,111 +268,6 @@ document.getElementById('search').addEventListener('input', event => {
   document.querySelectorAll('.tool').forEach(tool => {
     tool.style.display = tool.textContent.toLowerCase().includes(query) ? '' : 'none';
   });
-});
-
-// AUREN.NOVA homepage AI connection
-const API_URL = "https://auren-nova-ai.gm-priyanshuu.workers.dev";
-
-const chatForm = document.getElementById('chatForm');
-const chatPrompt = document.getElementById('prompt');
-const chatNote = document.getElementById('chatNote');
-const chatSend = chatForm.querySelector('button');
-const chatWelcome = document.getElementById('chatWelcome');
-const chatMessages = document.getElementById('chatMessages');
-const chatStatus = document.getElementById('chatStatus');
-
-const conversation = [];
-
-function addChatMessage(text, role) {
-  const bubble = document.createElement('div');
-  bubble.className = 'chat-message ' + role;
-
-  const label = document.createElement('strong');
-  label.textContent = role === 'user' ? 'YOU\n' : 'AUREN.NOVA\n';
-
-  const message = document.createElement('span');
-  message.textContent = text;
-
-  bubble.append(label, message);
-  chatMessages.appendChild(bubble);
-  chatMessages.scrollTop = chatMessages.scrollHeight;
-
-  return message;
-}
-
-chatForm.addEventListener('submit', async event => {
-  event.preventDefault();
-
-  const question = chatPrompt.value.trim();
-  if (!question || chatSend.disabled) return;
-
-  chatWelcome.style.display = 'none';
-
-  addChatMessage(question, 'user');
-  conversation.push({
-    role: 'user',
-    content: question
-  });
-
-  chatPrompt.value = '';
-  chatPrompt.disabled = true;
-  chatSend.disabled = true;
-  chatSend.textContent = '…';
-
-  chatNote.textContent = 'AUREN.NOVA is thinking...';
-  chatStatus.textContent = '● THINKING';
-
-  const pendingMessage = addChatMessage('Thinking...', 'assistant');
-
-  try {
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        messages: conversation.slice(-12)
-      })
-    });
-
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      throw new Error(data.error || 'AI service error: ' + response.status);
-    }
-
-    if (typeof data.reply !== 'string' || !data.reply.trim()) {
-      throw new Error('The AI returned an empty answer.');
-    }
-
-    const answer = data.reply.trim();
-
-    pendingMessage.textContent = answer;
-
-    conversation.push({
-      role: 'assistant',
-      content: answer
-    });
-
-    chatNote.textContent = 'AUREN.NOVA is connected.';
-    chatStatus.textContent = '● LIVE AI';
-
-  } catch (error) {
-    pendingMessage.textContent = 'Connection error: ' + error.message;
-    pendingMessage.parentElement.classList.add('error');
-
-    chatNote.textContent = 'Could not connect. Please try again.';
-    chatStatus.textContent = '● CONNECTION ERROR';
-
-    console.error('AUREN.NOVA chat error:', error);
-
-  } finally {
-    chatPrompt.disabled = false;
-    chatSend.disabled = false;
-    chatSend.textContent = '↑';
-    chatPrompt.focus();
-    chatMessages.scrollTop = chatMessages.scrollHeight;
-  }
 });
 
 // Background particles
