@@ -31,7 +31,7 @@
       font-family: Inter, Arial, sans-serif;
     }
 
-    button, input, textarea {
+    button, textarea {
       font: inherit;
     }
 
@@ -46,13 +46,13 @@
     }
 
     header {
-      height: 76px;
+      min-height: 76px;
       padding: 0 5%;
       display: flex;
       align-items: center;
       justify-content: space-between;
       border-bottom: 1px solid var(--border);
-      background: rgba(9,10,12,0.92);
+      background: rgba(9,10,12,.92);
     }
 
     .brand {
@@ -202,6 +202,7 @@
       font-size: 14px;
       line-height: 1.7;
       white-space: pre-wrap;
+      overflow-wrap: anywhere;
       animation: appear .25s ease;
     }
 
@@ -298,14 +299,20 @@
     }
 
     @keyframes appear {
-      from { opacity: 0; transform: translateY(12px); }
-      to { opacity: 1; transform: translateY(0); }
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
     @media(max-width: 600px) {
       header {
         padding: 0 4%;
-        height: 65px;
+        min-height: 65px;
       }
 
       .brand {
@@ -409,10 +416,18 @@
   </div>
 
   <script>
+    // Your deployed Cloudflare Worker
+    const API_URL =
+      "https://auren-nova-ai.gm-priyanshuu.workers.dev";
+
     const form = document.getElementById("chatForm");
     const question = document.getElementById("question");
     const chatArea = document.getElementById("chatArea");
     const welcome = document.getElementById("welcome");
+    const sendButton = form.querySelector(".send");
+
+    // Keeps the conversation available during this page session
+    const conversation = [];
 
     function addMessage(text, type, label) {
       const message = document.createElement("div");
@@ -427,28 +442,104 @@
 
       message.append(heading, content);
       chatArea.appendChild(message);
-      message.scrollIntoView({ behavior: "smooth", block: "end" });
+
+      message.scrollIntoView({
+        behavior: "smooth",
+        block: "end"
+      });
+
+      return message;
     }
 
-    function sendQuestion(text) {
+    async function sendQuestion(text) {
       const cleaned = text.trim();
-      if (!cleaned) return;
+
+      if (!cleaned || sendButton.disabled) return;
 
       welcome.style.display = "none";
       chatArea.style.display = "flex";
 
       addMessage(cleaned, "user-message", "YOU");
 
-      addMessage(
-        "Your question has been added to the chat interface. " +
-        "The real AI connection has not been configured yet. " +
-        "We'll connect a suitable free AI service through a secure " +
-        "backend in the next development stage.",
+      conversation.push({
+        role: "user",
+        content: cleaned
+      });
+
+      question.value = "";
+      question.disabled = true;
+      sendButton.disabled = true;
+      sendButton.textContent = "Thinking...";
+
+      const loadingMessage = addMessage(
+        "Working on your question...",
         "assistant-message",
         "AUREN.NOVA"
       );
 
-      question.value = "";
+      try {
+        const response = await fetch(API_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            messages: conversation.slice(-12)
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            data.error || "AI service error (" + response.status + ")."
+          );
+        }
+
+        if (
+          typeof data.reply !== "string" ||
+          !data.reply.trim()
+        ) {
+          throw new Error("The AI returned an empty response.");
+        }
+
+        conversation.push({
+          role: "assistant",
+          content: data.reply
+        });
+
+        loadingMessage.remove();
+
+        addMessage(
+          data.reply,
+          "assistant-message",
+          "AUREN.NOVA"
+        );
+
+      } catch (error) {
+        loadingMessage.remove();
+
+        // Remove the failed user message from conversation history
+        conversation.pop();
+
+        const errorText = error instanceof TypeError
+          ? "Could not reach the AI service. Check your internet connection and Worker configuration."
+          : error.message;
+
+        addMessage(
+          errorText,
+          "assistant-message",
+          "CONNECTION ERROR"
+        );
+
+        console.error("AUREN.NOVA:", error);
+
+      } finally {
+        question.disabled = false;
+        sendButton.disabled = false;
+        sendButton.textContent = "Send ↗";
+        question.focus();
+      }
     }
 
     form.addEventListener("submit", function(event) {
@@ -456,6 +547,7 @@
       sendQuestion(question.value);
     });
 
+    // Suggested prompts
     document.querySelectorAll(".suggestion").forEach(button => {
       button.addEventListener("click", () => {
         sendQuestion(button.dataset.prompt);
