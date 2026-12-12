@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#080909">
 <title>AUREN.NOVA — Infinite Possibilities</title>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
 <style>
 :root{--bg:#080909;--card:#111414;--gold:#dfbd91;--silver:#c5c9c8;--white:#f5f3ef;--muted:#858b88;--line:rgba(255,255,255,.09)}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -106,8 +107,13 @@ nav.open{display:flex}.menu{display:block}
 @media(max-width:390px){.tools{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
 </style>
+
+<!-- EXTERNAL STYLESHEET CONNECTION -->
+<link rel="stylesheet" href="styles.css">
+
 </head>
 <body>
+
 <canvas id="particles"></canvas>
 <div class="glow"></div>
 
@@ -387,5 +393,6 @@ document.addEventListener('mousemove', event => {
   glow.style.top = (event.clientY - 175) + 'px';
 });
 </script>
+
 </body>
 </html>
